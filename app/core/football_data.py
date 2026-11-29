@@ -616,7 +616,10 @@ def collect_league() -> dict[str, Any]:
 def get_league_data() -> dict[str, Any]:
     initialize_league_database()
     with closing(_connect()) as connection:
-        competition = connection.execute("SELECT * FROM competitions ORDER BY last_synced_at DESC LIMIT 1").fetchone()
+        competition = connection.execute(
+            "SELECT * FROM competitions WHERE code = ? ORDER BY last_synced_at DESC LIMIT 1",
+            (get_settings().football_data_competition_code,),
+        ).fetchone()
         season = None
         teams: list[dict[str, Any]] = []
         standings: list[dict[str, Any]] = []
