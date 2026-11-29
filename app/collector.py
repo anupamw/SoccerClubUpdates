@@ -3,6 +3,7 @@ import json
 import time
 
 from app.core.config import get_settings
+from app.core import sportsdb
 from app.core.football_data import (
     DEFAULT_REFRESH_INTERVAL_SECONDS,
     collect_league,
@@ -17,17 +18,23 @@ def run(run_once: bool = False) -> None:
     if settings.data_collection_mode not in {"once", "daily"}:
         raise ValueError("DATA_COLLECTION_MODE must be 'once' or 'daily'")
     initialize_league_database()
+    sportsdb.initialize_sportsdb_database()
     if run_once:
         print(json.dumps(collect_league(), sort_keys=True))
+        print(json.dumps(sportsdb.collect_all(), sort_keys=True))
         return
     if settings.data_collection_mode == "once":
         if not has_successful_collection():
             print(json.dumps(collect_league(), sort_keys=True))
+        if not sportsdb.has_recent_success():
+            print(json.dumps(sportsdb.collect_all(), sort_keys=True))
         while True:
             time.sleep(60 * 60)
     while True:
         if not has_recent_success():
             print(json.dumps(collect_league(), sort_keys=True))
+        if not sportsdb.has_recent_success():
+            print(json.dumps(sportsdb.collect_all(), sort_keys=True))
         time.sleep(DEFAULT_REFRESH_INTERVAL_SECONDS)
 
 

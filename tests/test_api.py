@@ -68,6 +68,17 @@ def test_health(client):
     assert client.get("/health/live").json() == {"status": "alive"}
 
 
+def test_competition_selection_keeps_premier_league_default(client):
+    seed_league()
+    options = client.get("/api/v1/league/competitions").json()["competitions"]
+    assert {item["code"] for item in options} == {"PL", "CL", "EL", "ECL", "FAC", "EFL"}
+    assert client.get("/api/v1/league").json()["competition"]["code"] == "PL"
+    assert client.get("/api/v1/league?competition=FAC").json()["competition"]["name"] == "FA Cup"
+    assert client.get("/api/v1/league/matches?competition=FAC").json()["competition"]["code"] == "FAC"
+    assert client.get("/api/v1/league/standings?competition=FAC").json()["collection_status"]["standings_status"] == "not_applicable"
+    assert client.get("/api/v1/league?competition=invalid").status_code == 404
+
+
 def test_signup_login_account_password_change(client):
     username = "soccer-fan"
     old_password = "old-password"

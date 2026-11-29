@@ -1,6 +1,9 @@
+import json
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 
-from app.core.football_data import _finish_sync_run, _new_sync_run, _persist_snapshot, initialize_league_database
+from app.core.football_data import _connect, _finish_sync_run, _new_sync_run, _persist_snapshot, initialize_league_database
+from app.core.sportsdb import initialize_sportsdb_database
 
 
 def seed() -> None:
@@ -152,6 +155,24 @@ def seed() -> None:
     _persist_snapshot(competition, teams, standings, matches)
     run_id, _ = _new_sync_run()
     _finish_sync_run(run_id, "success", 52)
+    initialize_sportsdb_database()
+    with closing(_connect()) as connection, connection:
+        connection.execute("INSERT OR REPLACE INTO sportsdb_team_map VALUES ('133604', 1)")
+        connection.execute(
+            "INSERT OR REPLACE INTO sportsdb_sync VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("FAC", "2026-2027", now.isoformat(), now.isoformat(), "success", None, "not_applicable"),
+        )
+        for index, status in enumerate(("FT", "NS")):
+            event = {
+                "idEvent": str(3000 + index), "idHomeTeam": "133604",
+                "strHomeTeam": "Arsenal", "idAwayTeam": "999",
+                "strAwayTeam": "Cup Opponent", "strStatus": status,
+                "strTimestamp": (now + timedelta(days=index * 2 - 1)).isoformat(),
+            }
+            connection.execute(
+                "INSERT OR REPLACE INTO sportsdb_matches VALUES (?, ?, ?, ?)",
+                (event["idEvent"], "FAC", "2026-2027", json.dumps(event)),
+            )
 
 
 if __name__ == "__main__":
