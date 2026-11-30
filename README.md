@@ -1,6 +1,6 @@
 # Soccer Club Updates
 
-A Dockerized Python/FastAPI soccer dashboard. Premier League data comes from football-data.org; Champions League, Europa League, Conference League, FA Cup and EFL Cup schedules come from the paid TheSportsDB API. Data is served from the app's persistent SQLite database.
+A Dockerized Python/FastAPI soccer dashboard. Premier League data and Champions League league-phase standings come from football-data.org; Champions League, Europa League, Conference League, FA Cup and EFL Cup schedules come from the paid TheSportsDB API. Data is served from the app's persistent SQLite database.
 
 ## Run
 
@@ -21,6 +21,7 @@ Open `http://localhost:8000/`. Create an account or use the demo login `fan` / `
 - The competition selector covers all six competitions. Favourite-team results and fixtures combine mapped matches across competitions; the current season lists are not limited to 10.
 - TheSportsDB schedules use the V2 competition-season endpoint. Coverage is unverified even when a request succeeds and is marked partial when the documented 3,000-result limit is reached. European standings are requested separately and may be unavailable; knockout-only cups do not have a league table.
 - TheSportsDB and football-data.org have separate persistent rate budgets; the former is conservatively limited to 30 requests per rolling minute. Provider team IDs are matched to Premier League teams only when normalized names identify a single team. Unmatched teams are not linked to favourites, so favourite coverage may be incomplete.
+- Champions League standings are collected independently using the same football-data.org request budget as Premier League data. The collector checks the competition, season, stage, positions and participant list before saving a snapshot; provider participant coverage itself cannot be independently guaranteed. Failures retain the last good same-season snapshot and show its source and freshness. A different TheSportsDB season is never combined with that table.
 - football-data.org Free includes Premier League fixtures and league tables; goal scorers are not included in Free, so the collector does not request or require paid-tier event data. The normalized event schema retains source minute, period, and timestamp precision if a supported source is added later.
 
 ## Account and favourite team

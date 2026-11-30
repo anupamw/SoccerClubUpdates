@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.core.football_data import _connect, _finish_sync_run, _new_sync_run, _persist_snapshot, initialize_league_database
 from app.core.sportsdb import initialize_sportsdb_database
+from app.core.champions_standings import initialize as initialize_champions_standings
 
 
 def seed() -> None:
@@ -156,6 +157,7 @@ def seed() -> None:
     run_id, _ = _new_sync_run()
     _finish_sync_run(run_id, "success", 52)
     initialize_sportsdb_database()
+    initialize_champions_standings()
     with closing(_connect()) as connection, connection:
         connection.execute("INSERT OR REPLACE INTO sportsdb_team_map VALUES ('133604', 1)")
         connection.execute(
@@ -173,6 +175,24 @@ def seed() -> None:
                 "INSERT OR REPLACE INTO sportsdb_matches VALUES (?, ?, ?, ?)",
                 (event["idEvent"], "FAC", "2026-2027", json.dumps(event)),
             )
+        connection.execute(
+            "INSERT OR REPLACE INTO sportsdb_sync VALUES (?, ?, ?, ?, ?, ?, ?)",
+            ("CL", "2026-2027", now.isoformat(), now.isoformat(), "success", None, "unavailable"),
+        )
+        connection.execute("INSERT OR REPLACE INTO champions_current_season VALUES (1, '2026-2027')")
+        connection.execute(
+            "INSERT OR REPLACE INTO champions_standings VALUES (?, ?, ?, ?, ?)",
+            ("2026-2027", 123, "LEAGUE_STAGE", now.isoformat(), json.dumps([
+                {"team_id": 1, "team_name": "Arsenal", "position": 1, "played_games": 4,
+                 "won": 3, "draw": 1, "lost": 0, "points": 10, "goal_difference": 7},
+                {"team_id": 999, "team_name": "European Opponent", "position": 2, "played_games": 4,
+                 "won": 2, "draw": 1, "lost": 1, "points": 7, "goal_difference": 3},
+            ])),
+        )
+        connection.execute(
+            "INSERT OR REPLACE INTO sync_runs (id, dataset, started_at, completed_at, status, record_count) VALUES (?, ?, ?, ?, ?, ?)",
+            ("browser-cl", "champions-league-standings", now.isoformat(), now.isoformat(), "success", 2),
+        )
 
 
 if __name__ == "__main__":

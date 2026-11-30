@@ -204,7 +204,7 @@ def get_call_budget(now: datetime | None = None) -> dict[str, int]:
     return {"limit": HOURLY_CALL_LIMIT, "used": int(used), "remaining": max(0, HOURLY_CALL_LIMIT - used)}
 
 
-def _acquire_collection_lock(owner: str, now: datetime | None = None) -> bool:
+def _acquire_collection_lock(owner: str, now: datetime | None = None, dataset: str = DATASET) -> bool:
     current_time = now or datetime.now(UTC)
     timestamp = _utc_iso(current_time)
     lease_until = _utc_iso(current_time + timedelta(minutes=10))
@@ -212,7 +212,7 @@ def _acquire_collection_lock(owner: str, now: datetime | None = None) -> bool:
         connection.execute("BEGIN IMMEDIATE")
         row = connection.execute(
             "SELECT owner, lease_until FROM collection_lock WHERE name = ?",
-            (DATASET,),
+            (dataset,),
         ).fetchone()
         if row is not None and row["lease_until"] > timestamp:
             connection.rollback()
@@ -220,15 +220,15 @@ def _acquire_collection_lock(owner: str, now: datetime | None = None) -> bool:
         connection.execute(
             """INSERT INTO collection_lock (name, owner, lease_until) VALUES (?, ?, ?)
                ON CONFLICT(name) DO UPDATE SET owner = excluded.owner, lease_until = excluded.lease_until""",
-            (DATASET, owner, lease_until),
+            (dataset, owner, lease_until),
         )
         connection.commit()
         return True
 
 
-def _release_collection_lock(owner: str) -> None:
+def _release_collection_lock(owner: str, dataset: str = DATASET) -> None:
     with closing(_connect()) as connection, connection:
-        connection.execute("DELETE FROM collection_lock WHERE name = ? AND owner = ?", (DATASET, owner))
+        connection.execute("DELETE FROM collection_lock WHERE name = ? AND owner = ?", (dataset, owner))
 
 
 def _new_sync_run() -> tuple[str, str]:
