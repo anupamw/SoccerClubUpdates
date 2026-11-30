@@ -349,6 +349,7 @@ def test_collection_modes_and_daily_interval(database, monkeypatch):
 
     from app import collector
     monkeypatch.setattr(collector.sportsdb, "has_recent_success", lambda: True)
+    monkeypatch.setattr(collector.champions_standings, "has_recent_success", lambda: True)
 
     monkeypatch.setenv("DATA_COLLECTION_MODE", "once")
     monkeypatch.setattr(collector, "has_successful_collection", lambda: True)

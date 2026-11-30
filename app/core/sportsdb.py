@@ -9,6 +9,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from app.core.config import get_settings
+from app.core import champions_standings
 from app.core.football_data import _connect, _parse_utc, _utc_iso, get_league_data
 
 
@@ -288,8 +289,15 @@ def get_competition(code: str) -> dict[str, Any]:
         "standings_status": sync["standings_status"] if sync else ("unavailable" if has_table else "not_applicable"),
         "coverage": "partial" if sync and sync["status"] == "partial" else "unverified",
     }
+    standings_status = None
+    if code == "CL":
+        standings, standings_status = champions_standings.get(season)
+        status["standings_status"] = "available" if standings else "unavailable"
+        if not season:
+            season = standings_status["season"]
     return {
         "competition": {"id": f"thesportsdb:{league_id}", "code": code, "name": name},
         "season": {"id": season, "start_date": season, "end_date": None, "current_matchday": None} if season else None,
         "teams": [], "standings": standings, "matches": matches, "events": [], "collection_status": status,
+        "standings_collection_status": standings_status,
     }

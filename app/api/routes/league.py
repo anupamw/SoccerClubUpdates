@@ -49,4 +49,5 @@ def standings(competition: str = "PL") -> dict:
         "season": data["season"],
         "standings": data["standings"],
         "collection_status": data["collection_status"],
+        "standings_collection_status": data.get("standings_collection_status"),
     }
