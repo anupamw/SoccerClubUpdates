@@ -1,6 +1,6 @@
 # Soccer Club Updates
 
-A Dockerized Python/FastAPI fan dashboard for following Manchester United in the Premier League. The app deliberately starts with EPL/Manchester United only while the club-selector model is prepared for future fan preferences.
+A Dockerized Python/FastAPI soccer dashboard. Premier League data and Champions League league-phase standings come from football-data.org; Champions League, Europa League, Conference League, FA Cup and EFL Cup schedules come from the paid TheSportsDB API. Data is served from the app's persistent SQLite database.
 
 ## Run
 
@@ -10,21 +10,45 @@ docker compose up --build --detach --wait api
 
 Open `http://localhost:8000/`. Create an account or use the demo login `fan` / `change-me`.
 
-## Features
+## League data
 
-- Signed-in fan dashboard
-- Premier League and Manchester United selection, currently restricted to that one valid combination
-- Overview, Matches, Club News, Squad, League Table, and Password views
-- Signup, sign-in, account lookup, password change, and logout
-- SQLite account persistence with PBKDF2-HMAC-SHA256 password hashes
-- Separate SQLite API request statistics
-- Browser-accessible demo club data; no live football or news provider is connected
+- The collector uses the competition, teams, standings, and matches bulk endpoints (four calls per successful refresh, plus any bounded retries) for the configured competition and current season.
+- Provider data and account data share the persistent SQLite database at `DATABASE_PATH`; API reads use this local cache and never call football-data.org.
+- Collection starts in `once` mode by default. `daily` mode refreshes on startup and every four hours.
+- A transactionally reserved, persisted SQLite call ledger enforces a maximum of nine provider calls in every rolling hour, including retries, concurrent collectors, and restarts. A process lock coalesces overlapping refreshes.
+- Freshness, sanitized sync outcomes, last-updated time, and remaining call budget are shown on the data-backed views. Cached records remain readable after collection errors.
+- Overview, Matches, and Table use provider-backed league data. News and Squad explicitly remain outside this integration.
+- The competition selector covers all six competitions. Favourite-team results and fixtures combine mapped matches across competitions; the current season lists are not limited to 10.
+- TheSportsDB schedules use the V2 competition-season endpoint. Coverage is unverified even when a request succeeds and is marked partial when the documented 3,000-result limit is reached. European standings are requested separately and may be unavailable; knockout-only cups do not have a league table.
+- TheSportsDB and football-data.org have separate persistent rate budgets; the former is conservatively limited to 30 requests per rolling minute. Provider team IDs are matched to Premier League teams only when normalized names identify a single team. Unmatched teams are not linked to favourites, so favourite coverage may be incomplete.
+- Champions League standings are collected independently using the same football-data.org request budget as Premier League data. The collector checks the competition, season, stage, positions and participant list before saving a snapshot; provider participant coverage itself cannot be independently guaranteed. Failures retain the last good same-season snapshot and show its source and freshness. A different TheSportsDB season is never combined with that table.
+- football-data.org Free includes Premier League fixtures and league tables; goal scorers are not included in Free, so the collector does not request or require paid-tier event data. The normalized event schema retains source minute, period, and timestamp precision if a supported source is added later.
+
+## Account and favourite team
+
+Signed-in users can choose a favourite team from the cached league teams on the Account page. The preference is stored per authenticated username in the account database; the Overview highlights that team's standings row, and its navigation entry opens the team's standing and recent/upcoming matches. The API exposes the saved `favorite_team_id` through `GET /auth/account` and accepts `PATCH /auth/account` with a `favorite_team_id` to set it or `null` to clear it. A team must exist in the current cached league snapshot; saving preferences does not call football-data.org.
+
+Users can also select an IANA timezone on the Account page. Known UTC kickoff and data update timestamps are converted to the saved timezone for display. TheSportsDB timestamps lacking an explicit offset are shown as provider times with an unverified-timezone warning rather than being assumed to be UTC. Existing accounts default to UTC. The authenticated `GET /auth/timezones` endpoint supplies selector choices; `GET /auth/account` exposes `timezone_name`, and a partial `PATCH /auth/account` update accepts a valid IANA timezone name or `null` to reset it to UTC.
+
+## Local provider configuration
+
+Compose reads a local `.env` file automatically. Copy the example and add your football-data.org token locally; do not share the token or commit `.env`:
+
+```sh
+test -e .env || cp .env.example .env
+```
+
+Set `FOOTBALL_DATA_API_TOKEN` in `.env`. Optional non-secret settings are `FOOTBALL_DATA_BASE_URL`, `FOOTBALL_DATA_COMPETITION_CODE`, and `DATA_COLLECTION_MODE=once|daily`. The collector records a sanitized unavailable status if the token is not configured. Do not print or paste the token into logs or issue content.
+
+Add `THESPORTSDB_API_KEY` to the same local `.env` for paid TheSportsDB access. Compose passes it only to the collector; never commit or share the key. Recreate the collector after editing `.env`. A missing key is reported as an unavailable collection, without exposing its value.
+
+The collector runs as a Compose dependency of the API. In `once` mode, it makes the initial request once after a successful collection and remains idle; after adding a token to an already-running setup, run `docker compose run --rm collector python -m app.collector --run-once` to retry. In `daily` mode, its long-running service refreshes every four hours and skips a refresh when a successful collection is still within that interval.
 
 ## Test
 
 ```sh
-docker compose run --build --rm test
-docker compose run --build --rm browser-test
+docker compose run --rm test
+docker compose run --rm browser-test
 ```
 
 GitHub Actions runs both suites on pull requests and pushes to `main`.
@@ -35,9 +59,14 @@ GitHub Actions runs both suites on pull requests and pushes to `main`.
 curl http://localhost:8000/health/live
 curl http://localhost:8000/api/v1/clubs
 curl http://localhost:8000/api/v1/club/feed
+curl http://localhost:8000/api/v1/league
+curl http://localhost:8000/api/v1/league/matches
+curl http://localhost:8000/api/v1/league/standings
+curl http://localhost:8000/api/v1/league/competitions
+curl 'http://localhost:8000/api/v1/league?competition=CL'
 curl http://localhost:8000/api/v1/debugstats
 ```
 
 ## Configuration
 
-Copy `.env.example` to `.env` for local overrides. Use a strong `JWT_SECRET` outside local development. The account and API statistics databases use separate Compose named volumes.
+Use a strong `JWT_SECRET` outside local development. The account/league database and API statistics database use separate Compose named volumes.
