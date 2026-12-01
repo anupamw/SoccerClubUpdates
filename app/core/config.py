@@ -15,6 +15,7 @@ class Settings:
     football_data_base_url: str
     football_data_competition_code: str
     thesportsdb_api_key: str
+    wikimedia_user_agent: str
     data_collection_mode: str
 
 
@@ -31,5 +32,9 @@ def get_settings() -> Settings:
         football_data_base_url=os.getenv("FOOTBALL_DATA_BASE_URL", "https://api.football-data.org/v4"),
         football_data_competition_code=os.getenv("FOOTBALL_DATA_COMPETITION_CODE", "PL"),
         thesportsdb_api_key=os.getenv("THESPORTSDB_API_KEY", ""),
+        wikimedia_user_agent=os.getenv(
+            "WIKIMEDIA_USER_AGENT",
+            "SoccerClubUpdates/1.0 (https://github.com/anupamw/SoccerClubUpdates/issues)",
+        ),
         data_collection_mode=os.getenv("DATA_COLLECTION_MODE", "once"),
     )

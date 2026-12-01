@@ -44,7 +44,7 @@ def test_signup_navigation_password_change_and_logout():
             expect(overview_standings.locator("tbody tr")).to_have_count(20)
             expect(overview_standings).to_contain_text("Wolverhampton Wanderers")
             assert overview_standings.evaluate(
-                "(region) => region.scrollHeight > region.clientHeight"
+                "(region) => region.scrollHeight <= region.clientHeight + 1"
             )
 
             page.get_by_role("button", name="Matches").click()
@@ -63,7 +63,7 @@ def test_signup_navigation_password_change_and_logout():
             expect(page.locator("#table-content tbody tr")).to_have_count(20)
             expect(page.locator("#table-content .table-wrap")).to_have_attribute("tabindex", "0")
             assert page.locator("#table-content .table-wrap").evaluate(
-                "(region) => region.scrollHeight > region.clientHeight"
+                "(region) => region.scrollHeight <= region.clientHeight + 1"
             )
             expect(page.locator("#table-content")).to_contain_text("Wolverhampton Wanderers")
 
@@ -153,6 +153,10 @@ def test_favorite_team_selection_navigation_and_overview():
             champions_panel = page.locator("#favorite-content article").filter(has_text="UEFA Champions League")
             expect(champions_panel).to_contain_text("Standings source: football-data.org")
             expect(champions_panel.locator(".favorite-row")).to_contain_text("Arsenal")
+            for name in ("UEFA Europa League", "UEFA Conference League"):
+                panel = page.locator("#favorite-content article").filter(has_text=name)
+                expect(panel).to_contain_text("Standings source: Wikipedia")
+                expect(panel.locator(".favorite-row")).to_contain_text("Arsenal")
 
             page.get_by_role("button", name="Matches").click()
             expect(page.locator("#matches-content tbody tr")).to_have_count(24)
@@ -186,6 +190,54 @@ def test_favorite_team_selection_navigation_and_overview():
             expect(page.locator("#table-content")).to_contain_text("European Opponent")
             expect(page.locator("#table-content .favorite-row")).to_contain_text("Arsenal")
             page.get_by_role("button", name="Overview").click()
+            for code, name in (("EL", "Europa"), ("ECL", "Conference")):
+                page.locator("#competition-select").select_option(code)
+                expect(page.locator("#overview-content")).to_contain_text("Standings source: Wikipedia")
+                expect(page.locator('#overview-content [aria-label="All league standings"] tbody tr')).to_have_count(2)
+                expect(page.locator("#overview-content .favorite-row")).to_contain_text("Arsenal")
+                expect(page.locator("#overview-content a", has_text="Wikipedia")).to_have_attribute(
+                    "href", f"https://en.wikipedia.org/wiki/{name}_League"
+                )
+                expect(page.locator("#overview-content")).to_contain_text("CC BY-SA 4.0")
+                page.get_by_role("button", name="Table").click()
+                expect(page.locator("#table-content")).to_contain_text(f"{name} Opponent")
+                expect(page.locator("#table-content .favorite-row")).to_contain_text("Arsenal")
+                page.get_by_role("button", name="Overview").click()
+
+            def unavailable_fixtures(route):
+                response = route.fetch()
+                data = response.json()
+                data["collection_status"]["freshness"] = "unavailable"
+                route.fulfill(response=response, json=data)
+
+            page.route("**/api/v1/league?competition=EL", unavailable_fixtures)
+            page.locator("#competition-select").select_option("EL")
+            expect(page.locator("#overview-content")).to_contain_text("Standings source: Wikipedia")
+            expect(page.locator('#overview-content [aria-label="All league standings"] tbody tr')).to_have_count(2)
+            page.unroute("**/api/v1/league?competition=EL", unavailable_fixtures)
+
+            standings_state = {"value": "stale"}
+            def european_response(route):
+                response = route.fetch()
+                data = response.json()
+                data["standings_collection_status"]["freshness"] = standings_state["value"]
+                data["standings_collection_status"]["error_summary"] = "Wikipedia unavailable"
+                if standings_state["value"] == "unavailable":
+                    data["standings"] = []
+                    data["collection_status"]["standings_status"] = "unavailable"
+                route.fulfill(response=response, json=data)
+
+            page.route("**/api/v1/league?competition=ECL", european_response)
+            page.locator("#competition-select").select_option("EL")
+            page.locator("#competition-select").select_option("ECL")
+            expect(page.locator("#overview-content")).to_contain_text("Wikipedia · stale")
+            expect(page.locator("#overview-content")).to_contain_text("Wikipedia unavailable")
+            standings_state["value"] = "unavailable"
+            page.get_by_role("button", name="Table").click()
+            expect(page.locator("#table-content")).to_contain_text("Standings are unavailable")
+            expect(page.locator("#table-content")).to_contain_text("Wikipedia unavailable")
+            page.unroute("**/api/v1/league?competition=ECL", european_response)
+            page.get_by_role("button", name="Overview").click()
             page.locator("#competition-select").select_option("FAC")
             expect(page.locator("#page-subtitle")).to_have_text("FA Cup")
             expect(page.locator("#overview-content")).to_contain_text("FA Cup")
@@ -206,6 +258,43 @@ def test_favorite_team_selection_navigation_and_overview():
             expect(page.locator("#favorite-nav")).to_have_text("Arsenal")
             page.get_by_role("button", name="Account").click()
             expect(page.locator("#favorite-team-select")).to_have_value("1")
+        finally:
+            browser.close()
+
+
+def test_table_scroll_threshold_for_standings_and_matches():
+    username = f"scroll-{uuid4().hex[:10]}"
+    password = f"password-{uuid4().hex}"
+    base_url = os.getenv("SOCCER_BASE_URL", "http://127.0.0.1:8000")
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 1280, "height": 720})
+        try:
+            row_count = {"value": 40}
+
+            def league_response(route):
+                response = route.fetch()
+                data = response.json()
+                for key in ("standings", "matches"):
+                    original = data[key]
+                    data[key] = [original[index % len(original)] for index in range(row_count["value"])]
+                route.fulfill(response=response, json=data)
+
+            page.route("**/api/v1/league", league_response)
+            page.goto(base_url, wait_until="networkidle")
+            page.locator("#signup-tab").click()
+            page.locator("#signup-username").fill(username)
+            page.locator("#signup-password").fill(password)
+            page.locator("#signup-form").get_by_role("button", name="Create account").click()
+            expect(page.locator("#shell")).to_be_visible()
+            for count in (40, 41):
+                row_count["value"] = count
+                for view in ("Table", "Matches"):
+                    page.get_by_role("button", name=view).click()
+                    region = page.locator(f"#{view.lower()}-content .table-wrap")
+                    expect(region.locator("tbody tr")).to_have_count(count)
+                    is_scrollable = region.evaluate("(element) => element.scrollHeight > element.clientHeight + 1")
+                    assert is_scrollable is (count > 40), f"{view} with {count} rows"
         finally:
             browser.close()
 

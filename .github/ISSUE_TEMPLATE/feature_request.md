@@ -14,7 +14,7 @@ What should the app do?
 
 ## Acceptance criteria
 
-- [ ]
+- Describe the expected outcomes.
 
 ## API and security impact
 
@@ -24,8 +24,10 @@ Describe endpoints, authentication, authorization, configuration, and deployment
 
 Describe required unit, integration, browser, and Docker Compose checks.
 
-## Human approval gates
+## Design approval
 
 - [ ] Design approved; implementation may begin
-- [ ] Test results reviewed; pull request may be prepared
-- [ ] Pull request creation approved
+
+## Test review
+
+- [ ] Test results reviewed

@@ -1,5 +1,4 @@
 import json
-import re
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -9,8 +8,9 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from app.core.config import get_settings
-from app.core import champions_standings
+from app.core import champions_standings, wikipedia_standings
 from app.core.football_data import _connect, _parse_utc, _utc_iso, get_league_data
+from app.core.team_names import normalize_team_name
 
 
 COMPETITIONS = {
@@ -112,26 +112,20 @@ def _record_failure(code: str, season: str | None, message: str) -> None:
         )
 
 
-def _team_name(name: str) -> str:
-    value = name.casefold().replace("&", " and ").strip()
-    value = re.sub(r"\s+(?:fc|afc)$", "", value)
-    return " ".join(value.split())
-
-
 def _map_teams(connection: sqlite3.Connection, rows: list[dict[str, Any]]) -> None:
     teams = [dict(row) for row in connection.execute("SELECT id, name, short_name FROM teams")]
     names: dict[str, set[int]] = {}
     for team in teams:
         for name in (team["name"], team["short_name"]):
             if name:
-                names.setdefault(_team_name(name), set()).add(team["id"])
+                names.setdefault(normalize_team_name(name), set()).add(team["id"])
     for row in rows:
         for prefix in ("Home", "Away"):
             provider_id = row.get(f"id{prefix}Team")
             name = row.get(f"str{prefix}Team")
             if not provider_id or not isinstance(name, str):
                 continue
-            matches = names.get(_team_name(name), set())
+            matches = names.get(normalize_team_name(name), set())
             if len(matches) == 1:
                 team_id = next(iter(matches))
                 connection.execute(
@@ -294,6 +288,11 @@ def get_competition(code: str) -> dict[str, Any]:
         standings, standings_status = champions_standings.get(season)
         status["standings_status"] = "available" if standings else "unavailable"
         if not season:
+            season = standings_status["season"]
+    elif code in wikipedia_standings.COMPETITIONS:
+        standings, standings_status = wikipedia_standings.get(code, season)
+        status["standings_status"] = "available" if standings else "unavailable"
+        if not season and standings:
             season = standings_status["season"]
     return {
         "competition": {"id": f"thesportsdb:{league_id}", "code": code, "name": name},
