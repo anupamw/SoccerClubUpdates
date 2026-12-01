@@ -21,4 +21,4 @@ addopts = "-q"
 include = ["app*"]
 
 [tool.setuptools.package-data]
-app = ["static/*.html"]
+app = ["static/*.html", "static/*.jpg"]

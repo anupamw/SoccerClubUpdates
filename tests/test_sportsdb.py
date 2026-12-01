@@ -29,6 +29,15 @@ def event(identifier="123", timestamp="2026-10-01T20:00:00", status="FT"):
     }
 
 
+@pytest.mark.parametrize(
+    ("status", "basis"),
+    [("FT", "score"), ("AET", "score"), ("PEN", "unknown"), ("Match Finished", "unknown"), ("NS", "unknown")],
+)
+def test_result_basis_preserves_uncertain_provider_status(status, basis):
+    match = sportsdb._match(event(status=status), {})
+    assert match["result_basis"] == basis
+
+
 def test_collection_maps_teams_and_preserves_ambiguous_timestamps(database, monkeypatch):
     monkeypatch.setattr(sportsdb, "_request", lambda path, **kwargs: {"schedule": [event()]})
     assert sportsdb.collect_competition("FAC", "2026-2027")["status"] == "success"

@@ -241,6 +241,7 @@ def _match(row: dict[str, Any], mapping: dict[str, int]) -> dict[str, Any]:
         "away_team_name": row.get("strAwayTeam") or "Unknown team",
         "home_score": _number(row.get("intHomeScore")),
         "away_score": _number(row.get("intAwayScore")),
+        "result_basis": "score" if provider_status in {"FT", "AET"} else "unknown",
         "venue": row.get("strVenue"),
     }
 
