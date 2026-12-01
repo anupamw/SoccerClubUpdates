@@ -26,8 +26,12 @@ Describe required unit, integration, browser, and Docker Compose checks.
 
 ## Design approval
 
+Review the proposed design in the issue comments, then check this box before implementation begins.
+
 - [ ] Design approved; implementation may begin
 
 ## Test review
+
+Review the latest test results, then check this box. If changes are made afterward, uncheck it and review the new results before checking it again.
 
 - [ ] Test results reviewed
