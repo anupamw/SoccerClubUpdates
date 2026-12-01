@@ -122,6 +122,7 @@ def test_once_mode_retries_deferred_collection(database, monkeypatch):
     monkeypatch.setenv("DATA_COLLECTION_MODE", "once")
     monkeypatch.setattr(collector, "has_successful_collection", lambda: True)
     monkeypatch.setattr(collector.sportsdb, "has_recent_success", lambda: True)
+    monkeypatch.setattr(collector.wikipedia_standings, "has_recent_success", lambda code: True)
     monkeypatch.setattr(cl, "has_recent_success", lambda: False)
     results = iter([{"status": "error", "error_summary": "Provider call budget exhausted; collection deferred"},
                     {"status": "success"}])

@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from app.core.football_data import _connect, _finish_sync_run, _new_sync_run, _persist_snapshot, initialize_league_database
 from app.core.sportsdb import initialize_sportsdb_database
 from app.core.champions_standings import initialize as initialize_champions_standings
+from app.core.wikipedia_standings import initialize as initialize_wikipedia_standings
 
 
 def seed() -> None:
@@ -158,6 +159,7 @@ def seed() -> None:
     _finish_sync_run(run_id, "success", 52)
     initialize_sportsdb_database()
     initialize_champions_standings()
+    initialize_wikipedia_standings()
     with closing(_connect()) as connection, connection:
         connection.execute("INSERT OR REPLACE INTO sportsdb_team_map VALUES ('133604', 1)")
         connection.execute(
@@ -193,6 +195,26 @@ def seed() -> None:
             "INSERT OR REPLACE INTO sync_runs (id, dataset, started_at, completed_at, status, record_count) VALUES (?, ?, ?, ?, ?, ?)",
             ("browser-cl", "champions-league-standings", now.isoformat(), now.isoformat(), "success", 2),
         )
+        for code, name in (("EL", "Europa"), ("ECL", "Conference")):
+            connection.execute(
+                "INSERT OR REPLACE INTO sportsdb_sync VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (code, "2026-2027", now.isoformat(), now.isoformat(), "success", None, "unavailable"),
+            )
+            rows = [
+                {"team_name": "Arsenal", "position": 1, "played_games": 4, "won": 3,
+                 "draw": 1, "lost": 0, "points": 10, "goal_difference": 7},
+                {"team_name": f"{name} Opponent", "position": 2, "played_games": 4,
+                 "won": 2, "draw": 1, "lost": 1, "points": 7, "goal_difference": 3},
+            ]
+            connection.execute(
+                "INSERT OR REPLACE INTO wikipedia_standings VALUES (?, ?, ?, ?, ?, ?)",
+                (code, "2026-2027", f"https://en.wikipedia.org/wiki/{name}_League",
+                 123, now.isoformat(), json.dumps(rows)),
+            )
+            connection.execute(
+                "INSERT OR REPLACE INTO sync_runs (id, dataset, started_at, completed_at, status, record_count) VALUES (?, ?, ?, ?, ?, ?)",
+                (f"browser-{code}", f"wikipedia-standings-{code}", now.isoformat(), now.isoformat(), "success", len(rows)),
+            )
 
 
 if __name__ == "__main__":

@@ -27,3 +27,7 @@ Describe required unit, integration, browser, and Docker Compose checks.
 ## Design approval
 
 - [ ] Design approved; implementation may begin
+
+## Test review
+
+- [ ] Test results reviewed
