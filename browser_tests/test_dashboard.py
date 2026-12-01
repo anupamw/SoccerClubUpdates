@@ -1,4 +1,5 @@
 import os
+import re
 from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
@@ -82,7 +83,8 @@ def test_signup_navigation_password_change_and_logout():
                 expect(page.locator("#page-title")).to_have_text(title)
                 expect(page.locator("#content")).to_contain_text("not collected")
 
-            page.get_by_role("button", name="Password").click()
+            page.get_by_role("button", name="Account").click()
+            page.get_by_role("button", name="Password", exact=True).click()
             page.locator("#current-password").fill(old_password)
             page.locator("#new-password").fill(new_password)
             page.get_by_role("button", name="Update password").click()
@@ -240,7 +242,7 @@ def test_favorite_team_selection_navigation_and_overview():
             page.get_by_role("button", name="Overview").click()
             page.locator("#competition-select").select_option("FAC")
             expect(page.locator("#page-subtitle")).to_have_text("FA Cup")
-            expect(page.locator("#overview-content")).to_contain_text("FA Cup")
+            expect(page.locator("#competition-control #competition-select")).to_have_value("FAC")
             expect(page.locator("#overview-content")).to_contain_text("Season coverage unverified")
             expect(page.locator("#overview-content")).to_contain_text("Cup Opponent")
             page.get_by_role("button", name="Matches").click()
@@ -380,5 +382,88 @@ def test_timezone_selection_formats_timestamps_and_persists():
             expect(page.locator("#overview-content")).to_contain_text("Kickoff (America/New_York)")
             page.get_by_role("button", name="Account").click()
             expect(page.locator("#timezone-select")).to_have_value("America/New_York")
+        finally:
+            browser.close()
+
+
+def test_refreshed_dashboard_navigation_results_and_standings():
+    username = f"redesign-{uuid4().hex[:10]}"
+    password = f"password-{uuid4().hex}"
+    base_url = os.getenv("SOCCER_BASE_URL", "http://127.0.0.1:8000")
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        try:
+            def league_response(route):
+                response = route.fetch()
+                data = response.json()
+                finished = [match for match in data["matches"] if match["status"] == "FINISHED"]
+                for match, (home, away, basis) in zip(finished, [
+                    (3, 0, "score"), (1, 2, "score"), (1, 1, "score"),
+                    (1, 1, "unknown"), (None, 0, "score"),
+                ]):
+                    match.update(home_score=home, away_score=away, result_basis=basis)
+                data["matches"] = finished[:5] + [
+                    match for match in data["matches"] if match["status"] != "FINISHED"
+                ]
+                route.fulfill(response=response, json=data)
+
+            page.route("**/api/v1/league", league_response)
+            page.goto(base_url, wait_until="networkidle")
+            for viewport in ({"width": 390, "height": 844}, {"width": 1280, "height": 800}):
+                page.set_viewport_size(viewport)
+                auth = page.locator("#auth-layout")
+                expect(auth).to_have_css("background-image", re.compile("stadium.jpg"))
+                expect(auth).to_have_css("background-size", "cover, cover")
+                expect(auth).to_have_css("background-repeat", "no-repeat, no-repeat")
+                assert page.evaluate("""async () => {
+                    const image = new Image();
+                    image.src = '/static/stadium.jpg';
+                    await image.decode();
+                    return image.naturalWidth > 0;
+                }""")
+            page.set_viewport_size({"width": 390, "height": 844})
+            image = page.request.get(f"{base_url}/static/stadium.jpg")
+            assert image.status == 200 and image.headers["content-type"].startswith("image/jpeg")
+            page.locator("#signup-tab").click()
+            page.locator("#signup-username").fill(username)
+            page.locator("#signup-password").fill(password)
+            page.locator("#signup-form").get_by_role("button", name="Create account").click()
+
+            expect(page.locator(".brand")).to_contain_text("Track your football club")
+            expect(page.locator('[data-view="home"]')).to_have_attribute("aria-current", "page")
+            expect(page.locator("#account-subnav")).to_be_hidden()
+            expect(page.locator("#competition-control #competition-select")).to_be_visible()
+            expect(page.locator(".cards")).not_to_contain_text("Current matchday")
+            expect(page.locator(".cards")).not_to_contain_text("Teams")
+            recent = page.locator('[aria-label="Overview recent results"]')
+            expect(recent.locator(".result-win")).to_have_count(2)
+            expect(recent.locator(".result-loss")).to_have_count(2)
+            expect(recent.locator(".result-draw")).to_have_count(2)
+            expect(recent.locator("tbody tr").filter(has_text="Test Ground 4").locator(".result-label")).to_have_count(0)
+            expect(recent.locator("tbody tr").filter(has_text="Test Ground 5").locator(".result-label")).to_have_count(0)
+            expect(recent.locator(".result-win").first).to_contain_text("(win)")
+            expect(page.locator('[aria-label="Overview upcoming fixtures"] .result-label')).to_have_count(0)
+
+            page.get_by_role("button", name="Account").click()
+            expect(page.locator('[data-view="password"]')).to_have_attribute("aria-expanded", "true")
+            expect(page.locator("#account-subnav")).to_be_visible()
+            for label, section in (("Favourite team", "account-favorite"), ("Timezone", "account-timezone"), ("Password", "account-password")):
+                page.locator("#account-subnav").get_by_role("button", name=label, exact=True).click()
+                expect(page.locator(f"#{section}")).to_be_focused()
+            page.locator("#favorite-team-select").select_option("2")
+            page.get_by_role("button", name="Save favourite team").click()
+            page.locator("#favorite-nav").click()
+            expect(page.locator("#account-subnav")).to_be_hidden()
+            expect(page.locator("#favorite-content h3", has_text="Premier League")).to_have_count(1)
+            for name in ("FA Cup", "UEFA Champions League", "UEFA Europa League", "UEFA Conference League"):
+                expect(page.locator("#favorite-content h3", has_text=name)).to_have_count(0)
+
+            page.get_by_role("button", name="Overview").click()
+            page.locator("#competition-select").select_option("FAC")
+            page.get_by_role("button", name="Matches").click()
+            expect(page.locator("#competition-select")).to_have_value("FAC")
+            page.get_by_role("button", name="Overview").click()
+            expect(page.locator("#competition-control #competition-select")).to_have_value("FAC")
         finally:
             browser.close()

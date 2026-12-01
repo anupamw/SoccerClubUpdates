@@ -33,6 +33,11 @@ def index() -> FileResponse:
     return FileResponse(static_dir / "index.html")
 
 
+@app.get("/static/stadium.jpg", include_in_schema=False)
+def stadium() -> FileResponse:
+    return FileResponse(static_dir / "stadium.jpg", media_type="image/jpeg")
+
+
 @app.middleware("http")
 async def track_api_calls(request: Request, call_next: RequestResponseEndpoint) -> Response:
     if request.url.path.rstrip("/") == DEBUG_STATS_PATH:
