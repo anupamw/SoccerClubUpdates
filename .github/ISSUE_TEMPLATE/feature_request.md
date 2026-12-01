@@ -35,3 +35,9 @@ Review the proposed design in the issue comments, then check this box before imp
 Review the latest test results, then check this box. If changes are made afterward, uncheck it and review the new results before checking it again.
 
 - [ ] Test results reviewed
+
+## Pull request approval
+
+After reviewing the latest test results and remaining risks, check this box to approve creating the pull request.
+
+- [ ] Pull request creation approved
