@@ -53,7 +53,7 @@ def initialize_sportsdb_database() -> None:
         )
 
 
-def _reserve_call() -> None:
+def _reserve_call(limit: int = CALL_LIMIT) -> None:
     now = datetime.now(UTC)
     with closing(_connect()) as connection:
         connection.execute("BEGIN IMMEDIATE")
@@ -61,18 +61,18 @@ def _reserve_call() -> None:
             "SELECT COUNT(*) FROM sportsdb_calls WHERE request_at >= ?",
             (_utc_iso(now - timedelta(minutes=1)),),
         ).fetchone()[0]
-        if count >= CALL_LIMIT:
+        if count >= limit:
             connection.rollback()
             raise SportsDBError("TheSportsDB request budget exhausted")
         connection.execute("INSERT INTO sportsdb_calls VALUES (?)", (_utc_iso(now),))
         connection.commit()
 
 
-def _request(path: str, *, v1: bool = False) -> dict[str, Any]:
+def _request(path: str, *, v1: bool = False, call_limit: int = CALL_LIMIT) -> dict[str, Any]:
     key = get_settings().thesportsdb_api_key
     if not key:
         raise SportsDBError("THESPORTSDB_API_KEY is not configured")
-    _reserve_call()
+    _reserve_call(call_limit)
     if v1:
         url = f"https://www.thesportsdb.com/api/v1/json/{quote(key, safe='')}/{path}"
         headers = {}

@@ -3,7 +3,7 @@ import json
 import time
 
 from app.core.config import get_settings
-from app.core import champions_standings, sportsdb, wikipedia_standings
+from app.core import champions_standings, sportsdb, squads, wikipedia_standings
 from app.core.football_data import (
     DEFAULT_REFRESH_INTERVAL_SECONDS,
     collect_league,
@@ -25,6 +25,7 @@ def run(run_once: bool = False) -> None:
         print(json.dumps(champions_standings.collect(), sort_keys=True))
         for code in wikipedia_standings.COMPETITIONS:
             print(json.dumps(wikipedia_standings.collect(code), sort_keys=True))
+        print(json.dumps(squads.collect(force=True), sort_keys=True))
         return
     if settings.data_collection_mode == "once":
         if not has_successful_collection():
@@ -39,12 +40,16 @@ def run(run_once: bool = False) -> None:
         for code in wikipedia_standings.COMPETITIONS:
             if not wikipedia_standings.has_recent_success(code):
                 print(json.dumps(wikipedia_standings.collect(code), sort_keys=True))
+        squad_result = squads.collect(once=True)
+        print(json.dumps(squad_result, sort_keys=True))
         while True:
-            time.sleep(60 * 60)
+            time.sleep(60 if squad_result["deferred"] else 60 * 60)
             if deferred:
                 result = champions_standings.collect()
                 print(json.dumps(result, sort_keys=True))
                 deferred = "deferred" in result.get("error_summary", "")
+            squad_result = squads.collect(once=True)
+            print(json.dumps(squad_result, sort_keys=True))
     while True:
         if not has_recent_success():
             print(json.dumps(collect_league(), sort_keys=True))
@@ -55,7 +60,9 @@ def run(run_once: bool = False) -> None:
         for code in wikipedia_standings.COMPETITIONS:
             if not wikipedia_standings.has_recent_success(code):
                 print(json.dumps(wikipedia_standings.collect(code), sort_keys=True))
-        time.sleep(DEFAULT_REFRESH_INTERVAL_SECONDS)
+        squad_result = squads.collect()
+        print(json.dumps(squad_result, sort_keys=True))
+        time.sleep(60 if squad_result["deferred"] else DEFAULT_REFRESH_INTERVAL_SECONDS)
 
 
 if __name__ == "__main__":

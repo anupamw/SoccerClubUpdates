@@ -22,6 +22,7 @@
     .news { margin-top:14px }.news-head { display:flex;justify-content:space-between }.news-item { display:grid;grid-template-columns:56px 1fr auto;align-items:center;gap:12px;border-top:1px solid #eef1f4;padding:14px 0 }.news-mark { display:grid;width:56px;height:56px;place-items:center;border-radius:10px;background:#f1f3f6;color:var(--red);font-weight:800 }.news-item h3 { margin:0 0 5px;font-size:.92rem }.news-item p { margin:0;font-size:.75rem }.fake-page { min-height:260px }
     .data-status { display:flex;align-items:center;gap:10px;margin-bottom:14px;color:#596579;font-size:.82rem }.status-pill { border-radius:999px;padding:5px 10px;font-weight:800;text-transform:capitalize }.status-pill.fresh { background:#e3f5ec;color:#17613c }.status-pill.stale { background:#fff2d8;color:#8a6413 }.status-pill.unavailable { background:#fdebe8;color:#a32132 }.data-table { width:100%;border-collapse:collapse;font-size:.88rem }.data-table th,.data-table td { border-bottom:1px solid #eef1f4;padding:10px 8px;text-align:left;white-space:nowrap }.data-table th { color:#778295;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em }.table-wrap { overflow:auto }.section-title { margin:20px 0 10px;font-size:1.05rem }.muted { color:#778295 }
     .table-wrap { max-height:65vh;overflow:auto }.table-wrap-full { max-height:none }.table-wrap:focus-visible { outline:2px solid var(--red);outline-offset:2px }
+    #squad-content .data-table { table-layout:fixed } #squad-content .data-table th:first-child { width:50% } #squad-content .data-table th:nth-child(2) { width:20% } #squad-content .data-table th:nth-child(3) { width:30% } #squad-content .data-table th,#squad-content .data-table td { white-space:normal;overflow-wrap:anywhere }
     .favorite-row,.favorite-match-row { background:#fff7e8 }.favorite-marker { display:inline-block;margin-left:8px;border-radius:999px;padding:3px 7px;background:#ffe5a8;color:#654600;font-size:.68rem;font-weight:800 }
     .result-win { color:#17613c;font-weight:750 }.result-loss { color:#a32132;font-weight:750 }.result-draw { color:#596579;font-weight:750 }.result-label { margin-left:6px;font-size:.72rem;font-weight:700 }
     .team-crest { display:inline-grid;width:30px;height:30px;flex:0 0 auto;place-items:center;overflow:hidden;border:1px solid #d5dbe3;border-radius:50%;background:#fff;color:var(--navy);font-size:.62rem;font-weight:800 }
@@ -56,10 +57,10 @@
       <p class="nav-label">FOLLOW</p>
       <nav class="nav" aria-label="Main navigation">
         <button data-view="home" aria-current="true">◉ Overview</button>
-        <button data-view="favorite" id="favorite-nav" hidden></button>
+        <button data-view="favorite" id="favorite-nav" aria-expanded="false" aria-controls="favorite-subnav" hidden></button>
+        <div id="favorite-subnav" class="nav account-subnav" hidden><button data-view="squad">♙ Squad</button></div>
         <button data-view="matches">▦ Matches</button>
         <button data-view="news">◫ News</button>
-        <button data-view="squad">♙ Squad</button>
         <button data-view="table">▥ Table</button>
       </nav>
       <p class="nav-label">ACCOUNT</p>
@@ -78,14 +79,14 @@
   <template id="home-template"><section class="welcome"><div><h2>Good to see you, <span id="welcome-user"></span></h2><p>Premier League standings, recent results and upcoming fixtures.</p></div></section><section class="cards"><article id="competition-control" class="panel competition-control"></article><article class="panel"><span class="metric-label">Season</span><p class="metric" id="season-start">—</p><span class="metric-change" id="season-end"></span></article></section><div id="overview-content" aria-live="polite">Loading league data…</div></template>
   <template id="matches-template"><section class="welcome"><div><h2>Matches</h2><p>Premier League fixtures and results across all teams.</p></div></section><div id="matches-content" aria-live="polite">Loading fixtures…</div></template>
   <template id="news-template"><section class="welcome"><div><h2>Club news</h2><p>News coverage is outside the football-data.org integration.</p></div></section><article class="panel"><p>News is not collected in this release.</p></article></template>
-  <template id="squad-template"><section class="welcome"><div><h2>Squad</h2><p>Squad coverage is outside the football-data.org integration.</p></div></section><article class="panel"><p>Squad data is not collected in this release.</p></article></template>
+  <template id="squad-template"><section class="welcome"><div><h2>Squad</h2><p>Players for your favourite club.</p></div></section><div id="squad-content" aria-live="polite">Loading squad…</div></template>
   <template id="table-template"><section class="welcome"><div><h2>Premier League table</h2><p>Current standings for every collected league team.</p></div></section><div id="table-content" aria-live="polite">Loading standings…</div></template>
   <template id="favorite-template"><section class="welcome"><div><h2 id="favorite-heading">Favourite team</h2><p>Standings, recent results and upcoming fixtures for your team.</p></div></section><div id="favorite-content" aria-live="polite">Loading team data…</div></template>
   <template id="password-template"><section class="welcome"><div><h2>Account</h2><p>Manage your favourite team, timezone and password.</p></div></section><article id="account-favorite" class="panel" tabindex="-1"><h3 class="section-title">Favourite team</h3><form id="favorite-form"><label for="favorite-team-select">Choose a favourite team</label><select id="favorite-team-select"><option value="">No favourite team</option></select><div id="favorite-preview" class="favorite-preview" aria-live="polite"></div><button type="submit">Save favourite team</button><p id="favorite-status" role="status" class="muted"></p></form></article><article id="account-timezone" class="panel" tabindex="-1"><h3 class="section-title">Timezone</h3><p class="muted">Show match kickoffs and data update times in your selected timezone.</p><form id="timezone-form"><label for="timezone-select">Choose a timezone</label><select id="timezone-select"></select><button type="submit">Save timezone</button><p id="timezone-status" role="status" class="muted"></p></form></article><article id="account-password" class="panel" tabindex="-1"><h3 class="section-title">Change password</h3><form id="password-form"><label for="current-password">Current password</label><input id="current-password" type="password" required><label for="new-password">New password</label><input id="new-password" type="password" minlength="8" required><button type="submit">Update password</button></form><p id="demo-notice" hidden>The demo account cannot change its password.</p></article></template>
   <script>
     const authLayout=document.querySelector("#auth-layout"),authPanel=document.querySelector("#auth-panel"),shell=document.querySelector("#shell"),content=document.querySelector("#content"),notice=document.querySelector("#notice"),tokenKey="soccer-access-token";
     let currentUser="",favoriteTeamId=null,leagueCache=null,currentTimeZone="UTC",selectedCompetition="PL";
-    const viewTitles={home:["Overview","Premier League"],favorite:["Favourite team","Team standings, recent results and upcoming fixtures"],matches:["Matches","All Premier League teams"],news:["Club news","Not included in this data integration"],squad:["Squad","Not included in this data integration"],table:["Premier League table","All current-season standings"],password:["Account","Manage your favourite team and password"]};
+    const viewTitles={home:["Overview","Premier League"],favorite:["Favourite team","Team standings, recent results and upcoming fixtures"],matches:["Matches","All Premier League teams"],news:["Club news","Not included in this data integration"],squad:["Squad","Favourite club players"],table:["Premier League table","All current-season standings"],password:["Account","Manage your favourite team and password"]};
     function showNotice(message,kind=""){notice.textContent=message;notice.className=kind}
     async function request(path,options={}){const headers=new Headers(options.headers||{});if(options.body)headers.set("Content-Type","application/json");const token=sessionStorage.getItem(tokenKey);if(token)headers.set("Authorization",`Bearer ${token}`);const response=await fetch(path,{...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||"Request failed");return data}
     function showSignedOut(){sessionStorage.removeItem(tokenKey);shell.hidden=true;authLayout.hidden=false;document.querySelector("#signin-form").hidden=false;document.querySelector("#signup-form").hidden=true}
@@ -157,12 +158,14 @@
     }
     async function loadFavoriteSettings(){
       const status=content.querySelector("#favorite-status"),form=content.querySelector("#favorite-form");if(!form)return;
+      const favoriteSelect=content.querySelector("#favorite-team-select"),favoriteSubmit=form.querySelector('button[type="submit"]');favoriteSelect.disabled=true;favoriteSubmit.disabled=true;
       form.onsubmit=async event=>{event.preventDefault();const select=content.querySelector("#favorite-team-select");const selected=select.value?Number(select.value):null;try{const account=await request("/auth/account",{method:"PATCH",body:JSON.stringify({favorite_team_id:selected})});favoriteTeamId=account.favorite_team_id;renderFavoriteNavigation();populateFavoriteTeams(leagueCache);status.textContent=favoriteTeamId===null?"Favourite team cleared.":"Favourite team saved.";showNotice(status.textContent,"success")}catch(error){status.textContent=error.message;showNotice(error.message,"error")}};
       content.querySelector("#favorite-team-select").onchange=updateFavoritePreview;
       const timezoneStatus=content.querySelector("#timezone-status"),timezoneForm=content.querySelector("#timezone-form");
       timezoneForm.onsubmit=async event=>{event.preventDefault();try{const account=await request("/auth/account",{method:"PATCH",body:JSON.stringify({timezone_name:content.querySelector("#timezone-select").value})});currentTimeZone=account.timezone_name;populateTimeZones();timezoneStatus.textContent=`Timezone saved. Times will display in ${currentTimeZone}.`;showNotice(timezoneStatus.textContent,"success")}catch(error){timezoneStatus.textContent=error.message;showNotice(error.message,"error")}};
       populateTimeZones();
       const [accountResult,leagueResult,timeZoneResult]=await Promise.allSettled([request("/auth/account"),request("/api/v1/league"),request("/auth/timezones")]);
+      if(!content.contains(form))return;
       if(accountResult.status==="fulfilled"){favoriteTeamId=accountResult.value.favorite_team_id;currentTimeZone=accountResult.value.timezone_name||"UTC";renderFavoriteNavigation()}
       if(timeZoneResult.status==="fulfilled")populateTimeZones(timeZoneResult.value.timezones);
       else timezoneStatus.textContent=`Timezone choices could not be loaded: ${timeZoneResult.reason.message}`;
@@ -170,6 +173,7 @@
       else{leagueCache=null;populateFavoriteTeams(null);status.textContent=`League teams could not be loaded: ${leagueResult.reason.message}`}
       if(accountResult.status==="rejected")status.textContent=`Account preferences could not be loaded: ${accountResult.reason.message}`;
       if(accountResult.status==="rejected")timezoneStatus.textContent=`Account preferences could not be loaded: ${accountResult.reason.message}`;
+      favoriteSelect.disabled=false;favoriteSubmit.disabled=false;
     }
     async function loadLeagueData(view){
       const target=content.querySelector(`#${view==="home"?"overview":view}-content`);if(!target)return;
@@ -194,6 +198,24 @@
         }
       }catch(error){if(content.contains(target))target.innerHTML=`<article class="panel"><p role="status">League data could not be loaded: ${escapeHtml(error.message)}</p></article>`}
     }
+    async function loadSquad(){
+          const target=content.querySelector("#squad-content");if(!target)return;
+          if(favoriteTeamId===null){target.innerHTML='<article class="panel"><p>Choose a favourite team in Account to see its squad.</p></article>';return}
+          const teamId=favoriteTeamId;
+          try{
+            const data=await request(`/api/v1/clubs/${encodeURIComponent(teamId)}/squad`);
+            if(!content.contains(target)||teamId!==favoriteTeamId)return;
+            const status=data.collection_status,stamp=status.last_updated?` · Last updated ${formatKickoff(status.last_updated)}`:"",error=status.error_summary?` · ${escapeHtml(status.error_summary)}`:"";
+            const summary=`<div class="data-status"><span class="status-pill ${escapeHtml(status.freshness)}">${escapeHtml(status.freshness)}</span><span>Source: TheSportsDB${stamp}${error} · Squad coverage is unverified</span></div>`;
+            if(!data.players.length){target.innerHTML=summary+`<article class="panel"><p>Squad data is unavailable for ${escapeHtml(data.team.name)}.</p></article>`;return}
+            const sections=["active","unverified"].map(state=>{
+              const players=data.players.filter(player=>player.status===state);if(!players.length)return "";
+              const positions=[...new Set(players.map(player=>player.position||"Position unavailable"))].sort((a,b)=>a.localeCompare(b));
+              return `<article class="panel"><h3 class="section-title">${state==="active"?"Players":"Status unverified"}</h3>${positions.map(position=>{const rows=players.filter(player=>(player.position||"Position unavailable")===position);return `<h4>${escapeHtml(position)}</h4><div class="${tableWrapClass(rows)}" role="region" aria-label="${escapeHtml(position)} ${state==="active"?"players":"status unverified"}" tabindex="0"><table class="data-table"><thead><tr><th>Player</th><th>Number</th><th>Nationality</th></tr></thead><tbody>${rows.map(player=>`<tr><td>${escapeHtml(player.name)}</td><td>${escapeHtml(player.number||"—")}</td><td>${escapeHtml(player.nationality||"—")}</td></tr>`).join("")}</tbody></table></div>`}).join("")}</article>`;
+            }).join("");
+            target.innerHTML=summary+`<h3>${escapeHtml(data.team.name)}</h3>`+sections;
+          }catch(error){if(content.contains(target))target.innerHTML=`<article class="panel"><p role="status">Squad data could not be loaded: ${escapeHtml(error.message)}</p></article>`}
+    }
     async function setupCompetitionSelector(view){
       const target=content.querySelector(`#${view==="home"?"overview":view}-content`);if(!target)return;
       const container=view==="home"?content.querySelector("#competition-control"):document.createElement("div");container.innerHTML='<label for="competition-select">Competition</label><select id="competition-select" disabled><option>Loading competitions…</option></select>';if(view!=="home")target.before(container);
@@ -207,9 +229,12 @@
       document.querySelector("#page-title").textContent=title[0];document.querySelector("#page-subtitle").textContent=title[1];content.replaceChildren(template.content.cloneNode(true));
       document.querySelectorAll(".nav button").forEach(button=>{if(button.dataset.view===view)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current")});
       document.querySelector("#account-subnav").hidden=view!=="password";document.querySelector('[data-view="password"]').setAttribute("aria-expanded",String(view==="password"));
+      const favoriteExpanded=favoriteTeamId!==null&&["favorite","squad"].includes(view);
+      document.querySelector("#favorite-subnav").hidden=!favoriteExpanded;document.querySelector("#favorite-nav").setAttribute("aria-expanded",String(favoriteExpanded));
       if(view==="home")content.querySelector("#welcome-user").textContent=currentUser;
       if(["home","matches","table"].includes(view))setupCompetitionSelector(view);
       if(["home","favorite","matches","table"].includes(view))loadLeagueData(view);
+      if(view==="squad")loadSquad();
       if(view==="password"){bindPasswordForm();loadFavoriteSettings()}
     }
     async function showSignedIn(){const account=await request("/auth/account");currentUser=account.username;favoriteTeamId=account.favorite_team_id;currentTimeZone=account.timezone_name||"UTC";renderFavoriteNavigation();authLayout.hidden=true;shell.hidden=false;setView("home")}
