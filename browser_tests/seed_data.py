@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.core.football_data import _connect, _finish_sync_run, _new_sync_run, _persist_snapshot, initialize_league_database
 from app.core.sportsdb import initialize_sportsdb_database
+from app.core.squads import initialize as initialize_squads
 from app.core.champions_standings import initialize as initialize_champions_standings
 from app.core.wikipedia_standings import initialize as initialize_wikipedia_standings
 
@@ -158,9 +159,23 @@ def seed() -> None:
     run_id, _ = _new_sync_run()
     _finish_sync_run(run_id, "success", 52)
     initialize_sportsdb_database()
+    initialize_squads()
     initialize_champions_standings()
     initialize_wikipedia_standings()
     with closing(_connect()) as connection, connection:
+        connection.execute(
+            "INSERT OR REPLACE INTO squad_sync VALUES (?, ?, ?, ?, ?, ?)",
+            (1, "133604", now.isoformat(), now.isoformat(), "success", None),
+        )
+        connection.execute(
+            "INSERT OR REPLACE INTO squad_snapshots VALUES (?, ?, ?, ?)",
+            (1, "133604", now.isoformat(), json.dumps([
+                {"id": "1", "name": "Fixture Player", "position": "Forward",
+                 "number": "7", "nationality": "England", "status": "active"},
+                {"id": "2", "name": "Unverified Player", "position": None,
+                 "number": None, "nationality": None, "status": "unverified"},
+            ])),
+        )
         connection.execute("INSERT OR REPLACE INTO sportsdb_team_map VALUES ('133604', 1)")
         connection.execute(
             "INSERT OR REPLACE INTO sportsdb_sync VALUES (?, ?, ?, ?, ?, ?, ?)",

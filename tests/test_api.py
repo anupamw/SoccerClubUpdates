@@ -79,6 +79,16 @@ def test_competition_selection_keeps_premier_league_default(client):
     assert client.get("/api/v1/league?competition=invalid").status_code == 404
 
 
+def test_squad_endpoint_uses_cached_current_club_and_handles_missing_data(client):
+    seed_league()
+    response = client.get("/api/v1/clubs/1/squad")
+    assert response.status_code == 200
+    assert response.json()["team"]["name"] == "Arsenal"
+    assert response.json()["players"] == []
+    assert response.json()["collection_status"]["freshness"] == "unavailable"
+    assert client.get("/api/v1/clubs/999/squad").status_code == 404
+
+
 def test_signup_login_account_password_change(client):
     username = "soccer-fan"
     old_password = "old-password"

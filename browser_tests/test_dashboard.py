@@ -78,10 +78,12 @@ def test_signup_navigation_password_change_and_logout():
             expect(page.locator("#table-content .status-pill")).to_have_text("unavailable")
             expect(page.locator("#table-content")).to_contain_text("League data is unavailable")
 
-            for label, title in [("News", "Club news"), ("Squad", "Squad")]:
+            for label, title in [("News", "Club news")]:
                 page.get_by_role("button", name=label).click()
                 expect(page.locator("#page-title")).to_have_text(title)
                 expect(page.locator("#content")).to_contain_text("not collected")
+            expect(page.locator("#favorite-nav")).to_be_hidden()
+            expect(page.locator('[data-view="squad"]')).to_be_hidden()
 
             page.get_by_role("button", name="Account").click()
             page.get_by_role("button", name="Password", exact=True).click()
@@ -146,6 +148,40 @@ def test_favorite_team_selection_navigation_and_overview():
             favorite_nav.click()
             expect(page.locator("#page-title")).to_have_text("Arsenal")
             expect(page.locator("#favorite-content h2")).to_have_text("Arsenal")
+            expect(page.locator("#favorite-subnav")).to_be_visible()
+            page.get_by_role("button", name="Squad").click()
+            expect(page.locator("#squad-content")).to_contain_text("Fixture Player")
+            expect(page.locator("#squad-content")).to_contain_text("Unverified Player")
+            expect(page.locator("#squad-content")).to_contain_text("Status unverified")
+            expect(page.locator("#squad-content")).to_contain_text("TheSportsDB")
+            expect(page.locator("#squad-content .table-wrap").first).to_have_class(re.compile("table-wrap-full"))
+            def assert_squad_columns_align():
+                columns = page.locator("#squad-content .data-table").evaluate_all(
+                    "(tables) => tables.map(table => Array.from(table.querySelectorAll('thead th'), th => th.getBoundingClientRect().left))"
+                )
+                assert len(columns) >= 2
+                for index in range(3):
+                    assert max(row[index] for row in columns) - min(row[index] for row in columns) < 1
+
+            assert_squad_columns_align()
+            def stale_squad(route):
+                response = route.fetch()
+                data = response.json()
+                data["collection_status"]["freshness"] = "stale"
+                data["collection_status"]["error_summary"] = "Refresh failed"
+                route.fulfill(response=response, json=data)
+
+            page.route("**/api/v1/clubs/1/squad", stale_squad)
+            favorite_nav.click()
+            page.get_by_role("button", name="Squad").click()
+            expect(page.locator("#squad-content .status-pill")).to_have_text("stale")
+            expect(page.locator("#squad-content")).to_contain_text("Refresh failed")
+            page.unroute("**/api/v1/clubs/1/squad", stale_squad)
+            page.set_viewport_size({"width": 390, "height": 844})
+            expect(page.locator("#squad-content")).to_contain_text("Fixture Player")
+            assert_squad_columns_align()
+            page.set_viewport_size({"width": 1280, "height": 720})
+            favorite_nav.click()
             expect(page.locator('[aria-label="Arsenal recent results"] tbody tr')).to_have_count(12)
             expect(page.locator('[aria-label="Arsenal upcoming fixtures"] tbody tr')).to_have_count(12)
             expect(page.locator("#favorite-content")).to_contain_text("FA Cup")
@@ -260,6 +296,18 @@ def test_favorite_team_selection_navigation_and_overview():
             expect(page.locator("#favorite-nav")).to_have_text("Arsenal")
             page.get_by_role("button", name="Account").click()
             expect(page.locator("#favorite-team-select")).to_have_value("1")
+            page.locator("#favorite-team-select").select_option("2")
+            page.get_by_role("button", name="Save favourite team").click()
+            expect(page.locator("#favorite-nav")).to_have_attribute("aria-label", "Aston Villa")
+            page.locator("#favorite-nav").click()
+            page.get_by_role("button", name="Squad").click()
+            expect(page.locator("#squad-content")).to_contain_text("Squad data is unavailable for Aston Villa")
+            expect(page.locator("#squad-content")).not_to_contain_text("Fixture Player")
+            page.get_by_role("button", name="Account").click()
+            page.locator("#favorite-team-select").select_option("")
+            page.get_by_role("button", name="Save favourite team").click()
+            expect(page.locator("#favorite-nav")).to_be_hidden()
+            expect(page.locator('[data-view="squad"]')).to_be_hidden()
         finally:
             browser.close()
 

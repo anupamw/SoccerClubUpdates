@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.core.football_data import get_league_data
+from app.core import squads
 
 router = APIRouter(prefix="/api/v1", tags=["club"])
 
@@ -42,3 +43,11 @@ def club_feed() -> dict:
         "message": "Club news is not collected by this data source",
         "collection_status": data["collection_status"],
     }
+
+
+@router.get("/clubs/{team_id}/squad")
+def club_squad(team_id: int) -> dict:
+    data = squads.get(team_id)
+    if data is None:
+        raise HTTPException(status_code=404, detail="That club is not available yet")
+    return data
