@@ -58,10 +58,7 @@
       <nav class="nav" aria-label="Main navigation">
         <button data-view="home" aria-current="true">◉ Overview</button>
         <button data-view="favorite" id="favorite-nav" aria-expanded="false" aria-controls="favorite-subnav" hidden></button>
-        <div id="favorite-subnav" class="nav account-subnav" hidden><button data-view="squad">♙ Squad</button></div>
-        <button data-view="matches">▦ Matches</button>
-        <button data-view="news">◫ News</button>
-        <button data-view="table">▥ Table</button>
+        <div id="favorite-subnav" class="nav account-subnav" hidden><button data-view="matches">▦ Matches</button><button data-view="news">◫ News</button><button data-view="squad">♙ Squad</button><button data-view="table">▥ Table</button></div>
       </nav>
       <p class="nav-label">ACCOUNT</p>
       <nav class="nav" aria-label="Account navigation"><button data-view="password" aria-expanded="false" aria-controls="account-subnav">⚙ Account</button></nav>
@@ -77,16 +74,16 @@
   </div>
   <p id="notice" role="status" aria-live="polite"></p>
   <template id="home-template"><section class="welcome"><div><h2>Good to see you, <span id="welcome-user"></span></h2><p>Premier League standings, recent results and upcoming fixtures.</p></div></section><section class="cards"><article id="competition-control" class="panel competition-control"></article><article class="panel"><span class="metric-label">Season</span><p class="metric" id="season-start">—</p><span class="metric-change" id="season-end"></span></article></section><div id="overview-content" aria-live="polite">Loading league data…</div></template>
-  <template id="matches-template"><section class="welcome"><div><h2>Matches</h2><p>Premier League fixtures and results across all teams.</p></div></section><div id="matches-content" aria-live="polite">Loading fixtures…</div></template>
+  <template id="matches-template"><section class="welcome"><div><h2>Matches</h2><p>Fixtures and results for your favourite club.</p></div></section><div id="matches-content" aria-live="polite">Loading fixtures…</div></template>
   <template id="news-template"><section class="welcome"><div><h2>Club news</h2><p>News coverage is outside the football-data.org integration.</p></div></section><article class="panel"><p>News is not collected in this release.</p></article></template>
   <template id="squad-template"><section class="welcome"><div><h2>Squad</h2><p>Players for your favourite club.</p></div></section><div id="squad-content" aria-live="polite">Loading squad…</div></template>
-  <template id="table-template"><section class="welcome"><div><h2>Premier League table</h2><p>Current standings for every collected league team.</p></div></section><div id="table-content" aria-live="polite">Loading standings…</div></template>
+  <template id="table-template"><section class="welcome"><div><h2>Club standings</h2><p>Full tables for supported competitions your favourite club participates in.</p></div></section><div id="table-content" aria-live="polite">Loading standings…</div></template>
   <template id="favorite-template"><section class="welcome"><div><h2 id="favorite-heading">Favourite team</h2><p>Standings, recent results and upcoming fixtures for your team.</p></div></section><div id="favorite-content" aria-live="polite">Loading team data…</div></template>
   <template id="password-template"><section class="welcome"><div><h2>Account</h2><p>Manage your favourite team, timezone and password.</p></div></section><article id="account-favorite" class="panel" tabindex="-1"><h3 class="section-title">Favourite team</h3><form id="favorite-form"><label for="favorite-team-select">Choose a favourite team</label><select id="favorite-team-select"><option value="">No favourite team</option></select><div id="favorite-preview" class="favorite-preview" aria-live="polite"></div><button type="submit">Save favourite team</button><p id="favorite-status" role="status" class="muted"></p></form></article><article id="account-timezone" class="panel" tabindex="-1"><h3 class="section-title">Timezone</h3><p class="muted">Show match kickoffs and data update times in your selected timezone.</p><form id="timezone-form"><label for="timezone-select">Choose a timezone</label><select id="timezone-select"></select><button type="submit">Save timezone</button><p id="timezone-status" role="status" class="muted"></p></form></article><article id="account-password" class="panel" tabindex="-1"><h3 class="section-title">Change password</h3><form id="password-form"><label for="current-password">Current password</label><input id="current-password" type="password" required><label for="new-password">New password</label><input id="new-password" type="password" minlength="8" required><button type="submit">Update password</button></form><p id="demo-notice" hidden>The demo account cannot change its password.</p></article></template>
   <script>
     const authLayout=document.querySelector("#auth-layout"),authPanel=document.querySelector("#auth-panel"),shell=document.querySelector("#shell"),content=document.querySelector("#content"),notice=document.querySelector("#notice"),tokenKey="soccer-access-token";
     let currentUser="",favoriteTeamId=null,leagueCache=null,currentTimeZone="UTC",selectedCompetition="PL";
-    const viewTitles={home:["Overview","Premier League"],favorite:["Favourite team","Team standings, recent results and upcoming fixtures"],matches:["Matches","All Premier League teams"],news:["Club news","Not included in this data integration"],squad:["Squad","Favourite club players"],table:["Premier League table","All current-season standings"],password:["Account","Manage your favourite team and password"]};
+    const viewTitles={home:["Overview","Premier League"],favorite:["Favourite team","Team standings, recent results and upcoming fixtures"],matches:["Matches","Favourite club fixtures and results"],news:["Club news","Not included in this data integration"],squad:["Squad","Favourite club players"],table:["Club standings","Full standings for competitions your club participates in"],password:["Account","Manage your favourite team and password"]};
     function showNotice(message,kind=""){notice.textContent=message;notice.className=kind}
     async function request(path,options={}){const headers=new Headers(options.headers||{});if(options.body)headers.set("Content-Type","application/json");const token=sessionStorage.getItem(tokenKey);if(token)headers.set("Authorization",`Bearer ${token}`);const response=await fetch(path,{...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||"Request failed");return data}
     function showSignedOut(){sessionStorage.removeItem(tokenKey);shell.hidden=true;authLayout.hidden=false;document.querySelector("#signin-form").hidden=false;document.querySelector("#signup-form").hidden=true}
@@ -101,6 +98,16 @@
     function matchesTable(rows,label="All league matches",highlightTeamId=null,showCompetition=false,showResults=false){return `<div class="${tableWrapClass(rows)}" role="region" aria-label="${escapeHtml(label)}" tabindex="0"><table class="data-table"><thead><tr>${showCompetition?"<th>Competition</th>":""}<th>Kickoff (${escapeHtml(currentTimeZone)})</th><th>Home</th><th>Score</th><th>Away</th><th>Status</th><th>Venue</th></tr></thead><tbody>${rows.map(match=>{const homeFavorite=highlightTeamId!==null&&match.home_team_id===highlightTeamId,awayFavorite=highlightTeamId!==null&&match.away_team_id===highlightTeamId;const kickoff=match.utc_date?formatKickoff(match.utc_date):match.provider_timestamp?formatUnverifiedTimestamp(match.provider_timestamp):"—";const [homeResult,awayResult]=showResults?resultLabels(match):[null,null];return `<tr${homeFavorite||awayFavorite?' class="favorite-match-row"':''}>${showCompetition?`<td>${escapeHtml(match.competition_name)}</td>`:""}<td>${kickoff}</td><td>${resultTeam(match.home_team_name,homeResult,homeFavorite)}</td><td>${escapeHtml(match.home_score??"—")} – ${escapeHtml(match.away_score??"—")}</td><td>${resultTeam(match.away_team_name,awayResult,awayFavorite)}</td><td>${escapeHtml(match.status)}</td><td>${escapeHtml(match.venue||"—")}</td></tr>`}).join("")}</tbody></table></div>`}
     function standingsSourceMarkup(status){if(!status)return "";let source=escapeHtml(status.source),license="";if(status.source==="Wikipedia"&&status.source_url){try{const url=new URL(status.source_url);if(url.protocol==="https:"&&url.hostname==="en.wikipedia.org"){source=`<a href="${escapeHtml(url.href)}" target="_blank" rel="noopener noreferrer">Wikipedia</a>`;license=' · Wikipedia contributors · adapted · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>'}}catch{}}const updated=status.last_updated?` · ${status.source==="Wikipedia"?"Last retrieved":"Last updated"} ${formatKickoff(status.last_updated)}`:"";const error=status.error_summary?` · ${escapeHtml(status.error_summary)}`:"";return `<p class="muted">Standings source: ${source} · ${escapeHtml(status.freshness)} · Coverage: ${escapeHtml(status.coverage)}${updated}${error}${license}</p>`}
     function standingsMarkup(data,label="League standings"){const source=standingsSourceMarkup(data.standings_collection_status);if(data.standings.length)return source+standingsTable(data.standings,label,favoriteTeamId);const state=data.collection_status.standings_status;return source+`<p class="muted">${state==="not_applicable"?"A league table does not apply to this knockout competition.":"Standings are unavailable."}</p>`}
+    function favoriteCompetitionTablesMarkup(datasets){
+      const participates=match=>match.home_team_id===favoriteTeamId||match.away_team_id===favoriteTeamId;
+      const relevant=datasets.filter(data=>data.competition&&data.collection_status.standings_status!=="not_applicable"&&(data.standings.some(row=>row.team_id===favoriteTeamId)||data.matches.some(participates)));
+      if(!relevant.length)return `<article class="panel"><p>No competition standings are available for ${escapeHtml(getFavoriteTeam()?.name||"your favourite club")}.</p></article>`;
+      return relevant.map(data=>{
+        const name=data.competition.name||"Competition",hasStanding=data.standings.some(row=>row.team_id===favoriteTeamId);
+        const table=hasStanding?standingsTable(data.standings,`${name} standings`,favoriteTeamId):`<p class="muted">${data.collection_status.standings_status==="unavailable"?"Standings are unavailable.":`No standing is available for ${escapeHtml(getFavoriteTeam()?.name||"your favourite club")} in this competition.`}</p>`;
+        return `<article class="panel"><h3 class="section-title">${escapeHtml(name)}</h3>${freshnessMarkup(data.collection_status)}${standingsSourceMarkup(data.standings_collection_status)}${table}</article>`;
+      }).join("");
+    }
     function overviewMarkup(data){
       const competition=data.competition,season=data.season;
       if(!competition||!season)return `<article class="panel"><p>League data is unavailable. The collector has not completed a successful run.</p></article>`;
@@ -133,7 +140,8 @@
     }
     function renderFavoriteNavigation(){
       const button=document.querySelector("#favorite-nav");
-      if(favoriteTeamId===null){button.hidden=true;button.replaceChildren();return}
+      const subnav=document.querySelector("#favorite-subnav");
+      if(favoriteTeamId===null){button.hidden=true;button.replaceChildren();button.setAttribute("aria-expanded","false");subnav.hidden=true;return}
       const team=getFavoriteTeam();button.hidden=false;button.setAttribute("aria-label",team?.name||"Favourite team");button.replaceChildren(createTeamBadge(team),document.createTextNode(team?.name||"Favourite team"));
     }
     function populateFavoriteTeams(data){
@@ -179,18 +187,22 @@
       const target=content.querySelector(`#${view==="home"?"overview":view}-content`);if(!target)return;
       try{
         const selected=selectedCompetition;
-        const result=await request(view==="favorite"?"/api/v1/league/all":selected==="PL"?"/api/v1/league":`/api/v1/league?competition=${encodeURIComponent(selected)}`);if(!content.contains(target)||view!=="favorite"&&selected!==selectedCompetition)return;
-        const data=view==="favorite"?result.competitions[0]:result;
-        if(view==="favorite"||selected==="PL")leagueCache=data;renderFavoriteNavigation();
-        if(view!=="favorite"&&data.competition){const name=data.competition.name;document.querySelector("#page-subtitle").textContent=name;if(view==="home")content.querySelector(".welcome p").textContent=`${name} standings, recent results and upcoming fixtures.`;if(view==="matches")content.querySelector(".welcome p").textContent=`${name} fixtures and results across all teams.`;if(view==="table")content.querySelector(".welcome h2").textContent=`${name} table`}
+        const allCompetitions=view==="favorite"||view==="table";
+        const result=await request(allCompetitions?"/api/v1/league/all":selected==="PL"?"/api/v1/league":`/api/v1/league?competition=${encodeURIComponent(selected)}`);if(!content.contains(target)||!allCompetitions&&selected!==selectedCompetition)return;
+        const data=allCompetitions?result.competitions[0]:result;
+        if(allCompetitions||selected==="PL")leagueCache=data;renderFavoriteNavigation();
+        if(view!=="favorite"&&data.competition){const name=data.competition.name;if(view==="home"){document.querySelector("#page-subtitle").textContent=name;content.querySelector(".welcome p").textContent=`${name} standings, recent results and upcoming fixtures.`}if(view==="matches"){document.querySelector("#page-subtitle").textContent=`${getFavoriteTeam()?.name||"Favourite club"} · ${name}`;content.querySelector(".welcome p").textContent=`${name} fixtures and results for ${getFavoriteTeam()?.name||"your favourite club"}.`}}
         const status=data.collection_status;let body;
         if(view==="home"){content.querySelector("#season-start").textContent=data.season?.start_date||"—";content.querySelector("#season-end").textContent=data.season?`Through ${data.season.end_date||"—"}`:""}
         if(view==="favorite"){body=favoriteTeamMarkup(result.competitions)}
-        else if((status.freshness==="unavailable"&&!(["CL","EL","ECL"].includes(selected)&&data.standings.length))||!data.competition){body=`<article class="panel"><p>League data is unavailable. The collector has not completed a successful run.</p>${standingsSourceMarkup(data.standings_collection_status)}</article>`}
+        else if(view!=="table"&&((status.freshness==="unavailable"&&!(["CL","EL","ECL"].includes(selected)&&data.standings.some(row=>row.team_id===favoriteTeamId)))||!data.competition)){body=`<article class="panel"><p>League data is unavailable. The collector has not completed a successful run.</p>${standingsSourceMarkup(data.standings_collection_status)}</article>`}
         else if(view==="home"){body=overviewMarkup(data)}
-        else if(view==="matches"){body=data.matches.length?matchesTable(data.matches,"All league matches",favoriteTeamId):`<article class="panel"><p>No fixtures or results are available yet.</p></article>`}
-        else{body=`<article class="panel">${standingsMarkup(data)}</article>`}
-        target.innerHTML=(view==="favorite"?"":freshnessMarkup(status))+body;
+        else if(view==="matches"){
+          const matches=data.matches.filter(match=>match.home_team_id===favoriteTeamId||match.away_team_id===favoriteTeamId);
+          body=matches.length?matchesTable(matches,`${getFavoriteTeam()?.name||"Favourite club"} matches`,favoriteTeamId):`<article class="panel"><p>No fixtures or results are available for ${escapeHtml(getFavoriteTeam()?.name||"your favourite club")} in this competition.</p></article>`;
+        }
+        else if(view==="table")body=favoriteCompetitionTablesMarkup(result.competitions);
+        target.innerHTML=(view==="favorite"||view==="table"?"":freshnessMarkup(status))+body;
         if(view==="favorite"){
           const team=getFavoriteTeam();const heading=content.querySelector("#favorite-heading");
           if(team){document.querySelector("#page-title").textContent=team.name;document.querySelector("#page-subtitle").textContent="Team standings, recent results and upcoming fixtures";if(heading)heading.textContent=team.name;const crestTarget=content.querySelector("#favorite-team-crest");if(crestTarget)crestTarget.append(createTeamBadge(team,true))}
@@ -229,10 +241,11 @@
       document.querySelector("#page-title").textContent=title[0];document.querySelector("#page-subtitle").textContent=title[1];content.replaceChildren(template.content.cloneNode(true));
       document.querySelectorAll(".nav button").forEach(button=>{if(button.dataset.view===view)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current")});
       document.querySelector("#account-subnav").hidden=view!=="password";document.querySelector('[data-view="password"]').setAttribute("aria-expanded",String(view==="password"));
-      const favoriteExpanded=favoriteTeamId!==null&&["favorite","squad"].includes(view);
+      if(favoriteTeamId===null&&["favorite","matches","news","squad","table"].includes(view)){showNotice("Choose a favourite team in Account to open club views.");setView("password");return}
+      const favoriteExpanded=favoriteTeamId!==null&&["favorite","matches","news","squad","table"].includes(view);
       document.querySelector("#favorite-subnav").hidden=!favoriteExpanded;document.querySelector("#favorite-nav").setAttribute("aria-expanded",String(favoriteExpanded));
       if(view==="home")content.querySelector("#welcome-user").textContent=currentUser;
-      if(["home","matches","table"].includes(view))setupCompetitionSelector(view);
+      if(["home","matches"].includes(view))setupCompetitionSelector(view);
       if(["home","favorite","matches","table"].includes(view))loadLeagueData(view);
       if(view==="squad")loadSquad();
       if(view==="password"){bindPasswordForm();loadFavoriteSettings()}
